@@ -27,3 +27,12 @@ anthropic_key.txt
 
 # Notebook checkpoints
 *.ipynb_checkpoints
+
+# Temporary test files
+test_*.py
+!/tests/test_*.py
+
+# Temporary documentation (keep only README.md and QUICKSTART.md)
+/*.md
+!README.md
+!QUICKSTART.md

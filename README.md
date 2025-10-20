@@ -1,6 +1,6 @@
-# Deep Research Agent
+# Deep Research Agent v2
 
-A multi-agent research system powered by LangGraph and Claude that autonomously conducts comprehensive research on any topic.
+A production-grade multi-agent research system powered by LangGraph and Claude that autonomously conducts comprehensive research on any topic.
 
 ## Quick Start
 
@@ -21,40 +21,46 @@ python src/cli.py run "What is quantum computing?"
 ```
 
 For detailed setup instructions, see [QUICKSTART.md](QUICKSTART.md)
-For project status, see [STATUS.md](STATUS.md)
 
-## Features
+## Key Features
 
-- **Multi-Agent Architecture**: Specialized agents for clarification, planning, acquisition, scoring, alignment, synthesis, evaluation, and recovery
+- **Multi-Agent Architecture**: Specialized agents for clarification, planning, acquisition, scoring, alignment, synthesis, evaluation, and report writing
 - **Intelligent Search & Crawl**: Automated web search using DuckDuckGo and content extraction with Trafilatura
 - **Evidence Scoring**: 0-5 scoring system for evaluating source quality and relevance
-- **Conflict Resolution**: Automatic deduplication and alignment of conflicting information
-- **Report Generation**: Jinja2-templated markdown reports with optional HTML export
+- **Academic Report Generation**: Automatically generates comprehensive final reports when quality threshold is met
+- **Real-Time Observability**: Live terminal UI and SSE dashboard for monitoring research progress
 - **Caching & Persistence**: DiskCache/SQLite for efficient data storage
-- **Audit Logging**: NDJSON structured logs for full research traceability
+- **Human-Readable Output**: Timestamp-based directory structure (YYYY-MM-DD_HH-MM-SS) for easy navigation
 - **Resumable Runs**: Pause and resume research sessions
 
 ## Architecture
 
 ```
-deep-research-agent/
+deep-research-agent-v2/
 ├─ src/
 │  ├─ agents/          # Specialized research agents
 │  ├─ core/            # Core utilities and services
 │  ├─ pipelines/       # LangGraph orchestration
 │  ├─ templates/       # Report templates
 │  ├─ ui/              # Terminal UI components
-│  ├─ dashboard/       # Web dashboard
+│  ├─ dashboard/       # Web dashboard (FastAPI + SSE)
 │  └─ data/            # Runtime data and cache
 │     └─ runs/
 │        └─ YYYY-MM-DD_HH-MM-SS/  # Timestamp-based run directories
-│           ├─ evidence.jsonl      # Collected evidence
-│           ├─ report.md           # Intermediate report
-│           ├─ final_report.md     # Final academic report
-│           └─ stream.ndjson       # Event stream log
+│           ├─ evidence.jsonl      # Collected evidence with scores
+│           ├─ report.md           # Intermediate synthesis report
+│           ├─ final_report.md     # Final academic-style report
+│           └─ stream.ndjson       # Real-time event stream log
 ```
 
 ## Installation
+
+### Prerequisites
+
+- Python 3.10+
+- Anthropic API key
+
+### Setup
 
 1. Clone the repository:
 ```bash
@@ -62,90 +68,145 @@ git clone <repo-url>
 cd deep-research-agent-v2
 ```
 
-2. Install dependencies:
+2. Run setup script:
 ```bash
-pip install -e .
+./setup.sh
 ```
+
+This will:
+- Create a virtual environment
+- Install all dependencies
+- Copy `.env.example` to `.env`
 
 3. Configure environment:
 ```bash
-cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
+# Edit .env and add your API key
+ANTHROPIC_API_KEY=your_key_here
+```
+
+4. Activate the virtual environment:
+```bash
+source venv/bin/activate
 ```
 
 ## Usage
 
-### CLI
+### CLI Commands
 
-Run a research query:
+**Run a research query:**
 ```bash
-research run "What are the latest developments in quantum computing?"
+python src/cli.py run "What are the latest developments in quantum computing?"
 ```
 
-Resume a previous run:
+**Run with live terminal UI:**
 ```bash
-research resume <run_id>
+python src/cli.py run "quantum computing challenges" --live
+```
+
+**Specify output file:**
+```bash
+python src/cli.py run "AI in medicine" -o my_report.md
+```
+
+**Resume a previous run:**
+```bash
+python src/cli.py resume 2025-10-20_15-30-45
 ```
 
 ### Python API
 
 ```python
 from src.pipelines.runner import run
+import asyncio
 
-result = run(topic="Your research topic here")
-print(result["report"])
+result = await run(topic="Your research topic here")
+print(result["final_report_markdown"])
 ```
 
 ## Agent Overview
 
-- **Clarify**: Refines vague research questions into specific queries
-- **Plan**: Generates research strategy and search queries
-- **Acquire**: Executes searches and crawls web content
-- **Score**: Evaluates evidence quality (0-5 scale)
-- **Align**: Resolves conflicts and deduplicates information
-- **Synthesize**: Generates comprehensive reports using templates
-- **Evaluate**: Assesses research completeness and quality
-- **Report Writer**: Generates academic-style final reports with structured sections (Abstract, Introduction, Technical Barriers, Applications, Future Outlook, References)
+- **Clarify**: Refines vague research questions into specific, answerable queries
+- **Plan**: Generates research strategy and diverse search queries
+- **Acquire**: Executes searches and crawls web content from multiple sources
+- **Score**: Evaluates evidence quality using 0-5 scale based on relevance, credibility, and depth
+- **Align**: Resolves conflicts and deduplicates information across sources
+- **Synthesize**: Generates comprehensive intermediate reports using templates
+- **Evaluate**: Assesses research completeness and quality; determines if more research is needed
+- **Report Writer**: Generates academic-style final reports with structured sections when quality threshold is met
 - **Recover**: Handles errors and retries failed operations
-- **Route**: Dynamically selects appropriate models for tasks
-- **Observability**: Provides structured logging and monitoring
+- **Observability**: Provides real-time structured logging and monitoring
 
 ## Report Writer Agent
 
-The Report Writer Agent generates comprehensive, academic-style final reports when research quality is high enough (completeness score ≥ 4.0).
+The Report Writer Agent generates comprehensive, academic-style final reports when research quality meets the threshold.
+
+### Trigger Conditions
+
+The report writer is triggered when:
+- Research is marked complete (`is_complete = True`)
+- **Completeness score >= 3.0** (0-5 scale)
+- At least 3 pieces of evidence collected
+
+OR:
+- Maximum iterations reached (3 iterations)
+- Completeness score >= 2.5
+- At least 3 pieces of evidence
+
+OR:
+- At least 5 pieces of evidence collected (generates report regardless of score)
+
+### Completeness Score Calculation
+
+The completeness score (0-5 scale) is calculated as:
+
+```python
+completeness_score = average_evidence_quality × count_factor
+
+where count_factor:
+- 1.0 if evidence_count >= 5
+- 0.9 if evidence_count >= 3
+- 0.7 if evidence_count < 3
+```
+
+Example:
+- 5 evidence items with average score 4.0 → completeness_score = 4.0
+- 3 evidence items with average score 3.5 → completeness_score = 3.15
+- 10 evidence items with average score 5.0 → completeness_score = 5.0
+
+### Report Structure
+
+Generated reports include:
+- **Abstract** (150-250 words): Executive summary of findings
+- **Introduction**: Context and background
+- **Technical Barriers**: Current challenges and limitations
+- **Potential Breakthroughs**: Recent advances and innovations
+- **Applications in Medicine**: Medical and healthcare applications
+- **Applications in Finance**: Financial sector use cases
+- **Future Outlook**: Trends, predictions, and timeline
+- **References**: All sources with hyperlinks
 
 ### Features
 
-- **Structured Output**: Generates reports with standardized sections:
-  - Abstract (150-250 words)
-  - Introduction
-  - Technical Barriers
-  - Potential Breakthroughs
-  - Applications in Medicine
-  - Applications in Finance
-  - Future Outlook
-  - References (with hyperlinks)
-
-- **Source Integration**: Optionally revisits and fetches full content from source URLs to enhance report quality
-- **Quality-based Triggering**: Automatically activates when research completeness score is ≥ 4.0
+- **Source Integration**: Optionally revisits source URLs to fetch full content for enhanced report quality
 - **Citation Management**: Maintains proper citations and eliminates redundancy
-- **Academic Tone**: Produces professional, coherent reports suitable for research purposes
+- **Academic Tone**: Professional, coherent reports suitable for research purposes
+- **Guaranteed Output**: `final_report.md` is always created; if generation fails, a placeholder explains why
 
-### Output Locations
+## Output Structure
 
-All research outputs are organized in timestamp-based directories for easy identification:
+All research outputs are organized in timestamp-based directories:
 
 ```
 src/data/runs/2025-10-20_17-20-51/
 ├── evidence.jsonl       # All collected evidence with scores
 ├── report.md            # Intermediate synthesis report
-├── final_report.md      # Final academic-style report
+├── final_report.md      # Final academic-style report ⭐
 └── stream.ndjson        # Real-time event stream log
 ```
 
 **Key Features:**
 - **Human-readable naming**: Directory names use timestamp format `YYYY-MM-DD_HH-MM-SS`
-- **Guaranteed final report**: `final_report.md` always exists (with placeholder if generation fails)
+- **Guaranteed final report**: `final_report.md` always exists (with explanation if generation fails)
 - **Self-contained**: Each run's outputs are isolated in its own directory
 - **Easy navigation**: Quickly find reports by date/time
 
@@ -156,36 +217,13 @@ The CLI automatically displays:
 📄 Main report: final_report.md
 ```
 
-### Configuration
-
-You can control report writer behavior through state parameters:
-
-```python
-from src.pipelines.runner import run
-
-result = await run(
-    topic="Your research topic",
-    # Optional: control whether to revisit links for full content
-    # This is set in the initial state
-)
-```
-
-By default, `report_writer_revisit_links` is `True`, meaning the agent will fetch full content from source URLs to enhance the report.
-
-## Configuration
-
-See `.env.example` for available configuration options.
-
-## Observability & Visualization
-
-Deep Research Agent v2 includes comprehensive real-time observability features to monitor research progress, track token usage, and visualize the execution pipeline.
+## Observability & Monitoring
 
 ### Live Terminal UI
 
 Run research with real-time terminal visualization:
 
 ```bash
-# Use --live flag for interactive terminal UI
 python src/cli.py run "quantum computing challenges" --live
 ```
 
@@ -200,23 +238,17 @@ All events are automatically saved to `src/data/runs/{run_id}/stream.ndjson` for
 
 ### Web Dashboard (SSE)
 
-For web-based monitoring, start the dashboard server:
+Start the dashboard server:
 
 ```bash
-# Start the dashboard on http://localhost:8000
 uvicorn src.dashboard.app:app --reload
 ```
 
-Then open http://localhost:8000 in your browser and enter a run ID to monitor:
+Then open http://localhost:8000 in your browser to monitor runs in real-time:
 - 📡 Real-time event streaming via Server-Sent Events (SSE)
 - 📈 Live metrics: tokens, costs, node progress
 - 🎯 Node execution timeline with status updates
 - 📜 Event log with searchable history
-
-The dashboard provides:
-- `GET /runs/{run_id}/events` - SSE stream endpoint
-- `GET /runs/{run_id}/metrics` - Current metrics snapshot
-- `GET /runs/{run_id}/history` - Historical event data
 
 ### Event Schema
 
@@ -225,7 +257,7 @@ All events follow a unified schema:
 ```json
 {
   "ts": "2025-01-20T10:30:45.123Z",
-  "run_id": "abc123...",
+  "run_id": "2025-10-20_17-20-51",
   "event": "node_started",
   "node": "clarify",
   "state_digest": "a1b2c3...",
@@ -241,17 +273,6 @@ Event types:
 - `llm_started`, `llm_token`, `llm_completed`
 - `metrics_update`
 
-### Resume Support
-
-When resuming a run, the event stream continues from where it left off:
-
-```bash
-# Resume a previous run
-python src/cli.py resume <run_id>
-```
-
-The event stream will emit a `run_resumed` event and continue appending to the existing `stream.ndjson` file.
-
 ### Cost Tracking
 
 LLM costs are automatically calculated based on model pricing:
@@ -259,26 +280,119 @@ LLM costs are automatically calculated based on model pricing:
 - Claude 3.5 Sonnet: $3/1M input tokens, $15/1M output tokens
 - Claude 3.5 Haiku: $0.8/1M input tokens, $4/1M output tokens
 
-All costs are tracked per-node and accumulated in the metrics.
+All costs are tracked per-node and accumulated in real-time metrics.
+
+## Configuration
+
+Create a `.env` file (copied from `.env.example`):
+
+```bash
+# Required
+ANTHROPIC_API_KEY=your_key_here
+
+# Optional
+MODEL_NAME=claude-sonnet-4-20250514  # Default model
+MAX_ITERATIONS=3                      # Max research iterations
+CACHE_TTL_HOURS=24                   # Cache expiration time
+```
 
 ## Development
 
-Install development dependencies:
+### Install Development Dependencies
+
 ```bash
 pip install -e ".[dev]"
 ```
 
-Run tests:
+### Run Tests
+
 ```bash
+# Run all tests
 pytest
+
+# Run specific test file
+pytest tests/test_event_system.py
+
+# Run with coverage
+pytest --cov=src tests/
 ```
 
-Format code:
+### Format Code
+
 ```bash
+# Format with black
 black src/
+
+# Lint with ruff
 ruff check src/
+
+# Type check with mypy
+mypy src/
+```
+
+## Project Workflow
+
+1. **Clarify** → Refine research question
+2. **Plan** → Generate search queries
+3. **Acquire** → Execute searches and fetch content
+4. **Score** → Evaluate evidence quality (0-5 scale)
+5. **Align** → Resolve conflicts and deduplicate
+6. **Synthesize** → Generate intermediate report
+7. **Evaluate** → Assess completeness
+8. **Decision Point**:
+   - If complete & quality >= 3.0 → **Report Writer** → Generate final report
+   - If incomplete & iterations < 3 → Loop back to **Plan** for more research
+   - Otherwise → End with intermediate report
+
+## Common Issues
+
+### 1. No final_report.md generated
+
+**Reason**: Quality score didn't meet threshold
+
+**Solution**:
+- Check completeness score in terminal output
+- Ensure at least 3 pieces of evidence were collected
+- Try a more specific research topic
+- Lower the threshold by editing `src/pipelines/graph.py` (line 63)
+
+### 2. Search returns no results
+
+**Reason**: DuckDuckGo rate limiting or network issues
+
+**Solution**:
+- Wait a few seconds and retry
+- Check your internet connection
+- Try a different search query
+
+### 3. Import errors
+
+**Reason**: Dependencies not installed or wrong Python version
+
+**Solution**:
+```bash
+# Ensure virtual environment is activated
+source venv/bin/activate
+
+# Reinstall dependencies
+pip install -e .
 ```
 
 ## License
 
 MIT
+
+## Contributing
+
+Contributions are welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes with tests
+4. Submit a pull request
+
+## Acknowledgments
+
+- Built with [LangGraph](https://github.com/langchain-ai/langgraph) for workflow orchestration
+- Powered by [Anthropic Claude](https://www.anthropic.com/) for intelligent research
+- Web search via [DuckDuckGo](https://duckduckgo.com/)
+- Content extraction with [Trafilatura](https://github.com/adbar/trafilatura)
