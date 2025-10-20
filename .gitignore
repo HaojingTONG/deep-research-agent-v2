@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+env/
+venv/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# LangGraph & cache
+src/data/runs/
+src/data/cache/
+logs/
+*.ndjson
+
+# Secrets
+.env
+.env.*
+anthropic_key.txt
+
+# Notebook checkpoints
+*.ipynb_checkpoints

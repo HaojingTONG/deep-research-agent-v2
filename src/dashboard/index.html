@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Research Agent Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3b82f6;
+        }
+
+        h1 {
+            color: #60a5fa;
+            margin-bottom: 10px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+
+        .card h2 {
+            color: #94a3b8;
+            font-size: 14px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .metric {
+            font-size: 32px;
+            font-weight: bold;
+            color: #60a5fa;
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status.running {
+            background: #3730a3;
+            color: #c7d2fe;
+        }
+
+        .status.completed {
+            background: #065f46;
+            color: #a7f3d0;
+        }
+
+        .status.failed {
+            background: #991b1b;
+            color: #fecaca;
+        }
+
+        .nodes-table {
+            width: 100%;
+            background: #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #334155;
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 12px;
+            border-top: 1px solid #334155;
+        }
+
+        tr.current {
+            background: #1e3a5f;
+        }
+
+        .event-log {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .event-item {
+            padding: 8px;
+            margin-bottom: 8px;
+            background: #0f172a;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .event-time {
+            color: #64748b;
+        }
+
+        .event-type {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+
+        #run-id-input {
+            width: 100%;
+            padding: 12px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: #e2e8f0;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #2563eb;
+        }
+
+        button:disabled {
+            background: #475569;
+            cursor: not-allowed;
+        }
+
+        .connection-status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .connection-status.connected {
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+        }
+
+        .connection-status.disconnected {
+            background: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔬 Deep Research Agent Dashboard</h1>
+            <p><span class="connection-status" id="connection-status"></span><span id="status-text">Disconnected</span></p>
+        </header>
+
+        <div class="card" style="margin-bottom: 20px;">
+            <h2>Connect to Run</h2>
+            <input type="text" id="run-id-input" placeholder="Enter Run ID or leave blank for active run">
+            <button onclick="connectToRun()">Connect</button>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Run Status</h2>
+                <div class="metric" id="run-status">Waiting...</div>
+                <div class="metric-label" id="topic">No topic</div>
+            </div>
+
+            <div class="card">
+                <h2>Total Tokens</h2>
+                <div class="metric" id="total-tokens">0</div>
+                <div class="metric-label">Input: <span id="input-tokens">0</span> | Output: <span id="output-tokens">0</span></div>
+            </div>
+
+            <div class="card">
+                <h2>Estimated Cost</h2>
+                <div class="metric" id="total-cost">$0.00</div>
+                <div class="metric-label">Based on token usage</div>
+            </div>
+
+            <div class="card">
+                <h2>Nodes Progress</h2>
+                <div class="metric"><span id="nodes-completed">0</span>/<span id="nodes-total">0</span></div>
+                <div class="metric-label">Failed: <span id="nodes-failed">0</span></div>
+            </div>
+        </div>
+
+        <div class="nodes-table" style="margin-bottom: 20px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Node</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Tokens</th>
+                    </tr>
+                </thead>
+                <tbody id="nodes-tbody">
+                    <tr><td colspan="4" style="text-align: center; color: #64748b;">No nodes yet</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="event-log">
+            <h2 style="margin-bottom: 15px; color: #94a3b8;">Event Log</h2>
+            <div id="event-log"></div>
+        </div>
+    </div>
+
+    <script>
+        let eventSource = null;
+        let nodes = {};
+        let currentRunId = null;
+
+        function connectToRun() {
+            const runId = document.getElementById('run-id-input').value.trim();
+
+            if (!runId) {
+                alert('Please enter a Run ID');
+                return;
+            }
+
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            currentRunId = runId;
+            nodes = {};
+
+            // Connect to SSE endpoint
+            eventSource = new EventSource(`/runs/${runId}/events`);
+
+            eventSource.onopen = () => {
+                updateConnectionStatus(true);
+            };
+
+            eventSource.onerror = () => {
+                updateConnectionStatus(false);
+            };
+
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleEvent(data);
+            };
+
+            // Load metrics
+            fetch(`/runs/${runId}/metrics`)
+                .then(r => r.json())
+                .then(updateMetrics);
+        }
+
+        function updateConnectionStatus(connected) {
+            const status = document.getElementById('connection-status');
+            const text = document.getElementById('status-text');
+
+            if (connected) {
+                status.className = 'connection-status connected';
+                text.textContent = `Connected to ${currentRunId?.substring(0, 8)}...`;
+            } else {
+                status.className = 'connection-status disconnected';
+                text.textContent = 'Disconnected';
+            }
+        }
+
+        function handleEvent(event) {
+            addEventToLog(event);
+
+            const eventType = event.event;
+
+            if (eventType === 'run_started') {
+                document.getElementById('run-status').innerHTML = '<span class="status running">Running</span>';
+                document.getElementById('topic').textContent = event.meta.topic || 'Research in progress';
+            }
+
+            else if (eventType === 'run_finished') {
+                document.getElementById('run-status').innerHTML = '<span class="status completed">Completed</span>';
+            }
+
+            else if (eventType === 'run_error') {
+                document.getElementById('run-status').innerHTML = '<span class="status failed">Failed</span>';
+            }
+
+            else if (eventType === 'node_started') {
+                const nodeName = event.node;
+                if (!nodes[nodeName]) {
+                    nodes[nodeName] = {};
+                }
+                nodes[nodeName].status = 'running';
+                nodes[nodeName].startTime = new Date(event.ts);
+                updateNodesTable();
+            }
+
+            else if (eventType === 'node_finished') {
+                const nodeName = event.node;
+                if (nodes[nodeName]) {
+                    nodes[nodeName].status = 'completed';
+                    nodes[nodeName].duration = event.meta.duration_ms;
+                }
+                updateNodesTable();
+            }
+
+            else if (eventType === 'node_error') {
+                const nodeName = event.node;
+                if (nodes[nodeName]) {
+                    nodes[nodeName].status = 'failed';
+                }
+                updateNodesTable();
+            }
+
+            else if (eventType === 'metrics_update') {
+                updateMetrics(event.meta);
+            }
+        }
+
+        function updateMetrics(metrics) {
+            document.getElementById('total-tokens').textContent = (metrics.total_tokens || 0).toLocaleString();
+            document.getElementById('input-tokens').textContent = (metrics.input_tokens || 0).toLocaleString();
+            document.getElementById('output-tokens').textContent = (metrics.output_tokens || 0).toLocaleString();
+            document.getElementById('total-cost').textContent = `$${(metrics.total_cost_usd || 0).toFixed(4)}`;
+            document.getElementById('nodes-completed').textContent = metrics.nodes_completed || 0;
+            document.getElementById('nodes-failed').textContent = metrics.nodes_failed || 0;
+            document.getElementById('nodes-total').textContent = Object.keys(nodes).length;
+        }
+
+        function updateNodesTable() {
+            const tbody = document.getElementById('nodes-tbody');
+
+            if (Object.keys(nodes).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #64748b;">No nodes yet</td></tr>';
+                return;
+            }
+
+            let html = '';
+            for (const [name, data] of Object.entries(nodes)) {
+                const statusClass = data.status || 'pending';
+                const statusText = data.status ? data.status.charAt(0).toUpperCase() + data.status.slice(1) : 'Pending';
+
+                let duration = '-';
+                if (data.duration) {
+                    duration = `${(data.duration / 1000).toFixed(1)}s`;
+                } else if (data.status === 'running' && data.startTime) {
+                    const elapsed = (Date.now() - data.startTime.getTime()) / 1000;
+                    duration = `${elapsed.toFixed(1)}s`;
+                }
+
+                html += `
+                    <tr class="${data.status === 'running' ? 'current' : ''}">
+                        <td>${name}</td>
+                        <td><span class="status ${statusClass}">${statusText}</span></td>
+                        <td>${duration}</td>
+                        <td>${data.tokens || '-'}</td>
+                    </tr>
+                `;
+            }
+
+            tbody.innerHTML = html;
+        }
+
+        function addEventToLog(event) {
+            const log = document.getElementById('event-log');
+            const time = new Date(event.ts).toLocaleTimeString();
+
+            const item = document.createElement('div');
+            item.className = 'event-item';
+            item.innerHTML = `
+                <span class="event-time">${time}</span>
+                <span class="event-type">${event.event}</span>
+                ${event.node ? `<span>→ ${event.node}</span>` : ''}
+            `;
+
+            log.insertBefore(item, log.firstChild);
+
+            // Keep only last 50 events
+            while (log.children.length > 50) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        // Auto-update duration for running nodes
+        setInterval(() => {
+            let needsUpdate = false;
+            for (const data of Object.values(nodes)) {
+                if (data.status === 'running') {
+                    needsUpdate = true;
+                    break;
+                }
+            }
+            if (needsUpdate) {
+                updateNodesTable();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

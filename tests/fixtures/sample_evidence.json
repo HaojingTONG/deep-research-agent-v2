@@ -1,0 +1,16 @@
+[
+  {
+    "query": "quantum computing basics",
+    "url": "https://example.com/quantum-intro",
+    "title": "Introduction to Quantum Computing",
+    "content": "Quantum computing is a type of computation that harnesses quantum mechanical phenomena...",
+    "score": 4.5
+  },
+  {
+    "query": "quantum computing applications",
+    "url": "https://example.com/quantum-apps",
+    "title": "Quantum Computing Applications",
+    "content": "Quantum computers have potential applications in cryptography, drug discovery, and optimization...",
+    "score": 4.0
+  }
+]
